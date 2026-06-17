@@ -13,6 +13,7 @@ function CustomersPage() {
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState('');
 
   const loadCustomers = async () => {
@@ -39,6 +40,9 @@ function CustomersPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     setSubmitting(true);
     try {
       await api.post('/customers', form);
@@ -52,16 +56,23 @@ function CustomersPage() {
   };
 
   const handleDelete = async (customerId) => {
-    const confirmed = window.confirm('Delete this customer?');
+    if (deletingId) {
+      return;
+    }
+
+    const confirmed = window.confirm('Are you sure you want to delete this customer?');
     if (!confirmed) {
       return;
     }
 
     try {
+      setDeletingId(customerId);
       await api.delete(`/customers/${customerId}`);
       await loadCustomers();
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -93,8 +104,8 @@ function CustomersPage() {
               <input name="phone" value={form.phone} onChange={handleChange} required />
             </label>
             <div className="form-actions">
-              <button type="submit" disabled={submitting}>
-                {submitting ? 'Saving...' : 'Add Customer'}
+              <button type="submit" disabled={submitting || deletingId !== null}>
+                {submitting ? 'Creating...' : 'Add Customer'}
               </button>
             </div>
           </form>
@@ -104,7 +115,7 @@ function CustomersPage() {
           <div className="section-header">
             <h3>Customer List</h3>
           </div>
-          <div className="table-wrapper list-scroll-area">
+          <div className="table-wrapper list-scroll-area" aria-busy={loading}>
             <table>
               <thead>
                 <tr>
@@ -115,7 +126,13 @@ function CustomersPage() {
                 </tr>
               </thead>
               <tbody>
-                {!loading && customers.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan="4" className="empty-state-cell">
+                      Loading customers...
+                    </td>
+                  </tr>
+                ) : customers.length === 0 ? (
                   <tr>
                     <td colSpan="4" className="empty-state-cell">
                       No customers found.
@@ -128,8 +145,13 @@ function CustomersPage() {
                       <td>{customer.email}</td>
                       <td>{customer.phone}</td>
                       <td>
-                        <button type="button" className="danger" onClick={() => handleDelete(customer.id)}>
-                          Delete
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => handleDelete(customer.id)}
+                          disabled={submitting || deletingId !== null}
+                        >
+                          {deletingId === customer.id ? 'Deleting...' : 'Delete'}
                         </button>
                       </td>
                     </tr>

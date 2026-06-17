@@ -13,6 +13,8 @@ function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [loadingDetailsId, setLoadingDetailsId] = useState(null);
   const [error, setError] = useState('');
 
   const loadData = async () => {
@@ -62,6 +64,9 @@ function OrdersPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     setSubmitting(true);
 
     const payload = {
@@ -85,11 +90,42 @@ function OrdersPage() {
   };
 
   const handleViewDetails = async (orderId) => {
+    if (loadingDetailsId !== null) {
+      return;
+    }
+
     try {
+      setLoadingDetailsId(orderId);
       const response = await api.get(`/orders/${orderId}`);
       setSelectedOrder(response.data);
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setLoadingDetailsId(null);
+    }
+  };
+
+  const handleDeleteOrder = async (orderId) => {
+    if (deletingId) {
+      return;
+    }
+
+    const confirmed = window.confirm('Are you sure you want to delete this order?');
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingId(orderId);
+      await api.delete(`/orders/${orderId}`);
+      if (selectedOrder?.id === orderId) {
+        setSelectedOrder(null);
+      }
+      await loadData();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -173,11 +209,11 @@ function OrdersPage() {
             </div>
 
             <div className="form-actions">
-              <button type="button" className="secondary" onClick={addItem}>
+              <button type="button" className="secondary" onClick={addItem} disabled={submitting || deletingId !== null || loadingDetailsId !== null}>
                 Add Item
               </button>
-              <button type="submit" disabled={submitting}>
-                {submitting ? 'Creating...' : 'Submit Order'}
+              <button type="submit" disabled={submitting || deletingId !== null || loadingDetailsId !== null}>
+                {submitting ? 'Creating Order...' : 'Submit Order'}
               </button>
             </div>
 
@@ -189,7 +225,7 @@ function OrdersPage() {
           <div className="section-header">
             <h3>Orders</h3>
           </div>
-          <div className="table-wrapper list-scroll-area">
+          <div className="table-wrapper list-scroll-area" aria-busy={loading}>
             <table>
               <thead>
                 <tr>
@@ -201,7 +237,13 @@ function OrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {!loading && orders.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan="5" className="empty-state-cell">
+                      Loading orders...
+                    </td>
+                  </tr>
+                ) : orders.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="empty-state-cell">
                       No orders found.
@@ -215,9 +257,24 @@ function OrdersPage() {
                       <td>${Number(order.total_amount).toFixed(2)}</td>
                       <td>{new Date(order.created_at).toLocaleString()}</td>
                       <td>
-                        <button type="button" className="secondary" onClick={() => handleViewDetails(order.id)}>
-                          View Details
-                        </button>
+                        <div className="inline-actions">
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => handleViewDetails(order.id)}
+                            disabled={submitting || deletingId !== null || loadingDetailsId !== null}
+                          >
+                            {loadingDetailsId === order.id ? 'Loading Details...' : 'View Details'}
+                          </button>
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => handleDeleteOrder(order.id)}
+                            disabled={submitting || deletingId !== null || loadingDetailsId !== null}
+                          >
+                            {deletingId === order.id ? 'Deleting...' : 'Delete'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -232,7 +289,9 @@ function OrdersPage() {
         <div className="section-header">
           <h3>Order Details</h3>
         </div>
-        {!selectedOrder ? (
+        {loadingDetailsId !== null ? (
+          <p className="muted">Loading order details...</p>
+        ) : !selectedOrder ? (
           <p className="muted">Select an order to inspect its customer, timestamps, and line items.</p>
         ) : (
           <div className="order-details">

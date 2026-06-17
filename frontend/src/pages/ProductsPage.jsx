@@ -15,6 +15,7 @@ function ProductsPage() {
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState('');
 
   const loadProducts = async () => {
@@ -46,6 +47,9 @@ function ProductsPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     setSubmitting(true);
 
     const payload = {
@@ -80,12 +84,17 @@ function ProductsPage() {
   };
 
   const handleDelete = async (productId) => {
-    const confirmed = window.confirm('Delete this product?');
+    if (deletingId) {
+      return;
+    }
+
+    const confirmed = window.confirm('Are you sure you want to delete this product?');
     if (!confirmed) {
       return;
     }
 
     try {
+      setDeletingId(productId);
       await api.delete(`/products/${productId}`);
       if (editingId === productId) {
         resetForm();
@@ -93,6 +102,8 @@ function ProductsPage() {
       await loadProducts();
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -144,11 +155,11 @@ function ProductsPage() {
               />
             </label>
             <div className="form-actions">
-              <button type="submit" disabled={submitting}>
-                {submitting ? 'Saving...' : editingId ? 'Update Product' : 'Add Product'}
+              <button type="submit" disabled={submitting || deletingId !== null}>
+                {submitting ? (editingId ? 'Updating...' : 'Creating...') : editingId ? 'Update Product' : 'Add Product'}
               </button>
               {editingId ? (
-                <button type="button" className="secondary" onClick={resetForm}>
+                <button type="button" className="secondary" onClick={resetForm} disabled={submitting || deletingId !== null}>
                   Cancel
                 </button>
               ) : null}
@@ -160,7 +171,7 @@ function ProductsPage() {
           <div className="section-header">
             <h3>Product List</h3>
           </div>
-          <div className="table-wrapper list-scroll-area">
+          <div className="table-wrapper list-scroll-area" aria-busy={loading}>
             <table>
               <thead>
                 <tr>
@@ -172,7 +183,13 @@ function ProductsPage() {
                 </tr>
               </thead>
               <tbody>
-                {!loading && products.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan="5" className="empty-state-cell">
+                      Loading products...
+                    </td>
+                  </tr>
+                ) : products.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="empty-state-cell">
                       No products found.
@@ -187,11 +204,21 @@ function ProductsPage() {
                       <td>{product.quantity_in_stock}</td>
                       <td>
                         <div className="inline-actions">
-                          <button type="button" className="secondary" onClick={() => startEdit(product)}>
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => startEdit(product)}
+                            disabled={submitting || deletingId !== null}
+                          >
                             Edit
                           </button>
-                          <button type="button" className="danger" onClick={() => handleDelete(product.id)}>
-                            Delete
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => handleDelete(product.id)}
+                            disabled={submitting || deletingId !== null}
+                          >
+                            {deletingId === product.id ? 'Deleting...' : 'Delete'}
                           </button>
                         </div>
                       </td>

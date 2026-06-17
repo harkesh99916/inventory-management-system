@@ -64,7 +64,7 @@ function DashboardPage() {
           <h3>Low Stock Products</h3>
           <p className="muted">Products with quantity in stock below 10.</p>
         </div>
-        <div className="table-wrapper">
+        <div className="table-wrapper" aria-busy={loading}>
           <table>
             <thead>
               <tr>
@@ -75,7 +75,13 @@ function DashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {!loading && stats.low_stock_products.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="4" className="empty-state-cell">
+                    Loading dashboard data...
+                  </td>
+                </tr>
+              ) : stats.low_stock_products.length === 0 ? (
                 <tr>
                   <td colSpan="4" className="empty-state-cell">
                     No low stock products.
